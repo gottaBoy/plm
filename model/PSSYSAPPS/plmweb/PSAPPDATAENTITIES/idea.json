@@ -16946,11 +16946,6 @@
       "name" : "传入后台对象",
       "entityParam" : true
     }, {
-      "codeName" : "form",
-      "logicName" : "表单对象",
-      "name" : "表单对象",
-      "ctrlParam" : true
-    }, {
       "codeName" : "Default",
       "logicName" : "传入变量",
       "name" : "传入变量",
