@@ -24,7 +24,7 @@
     "codeName" : "Project_id"
   },
   "pickupDEFName" : "PROJECT_ID",
-  "removeActionType" : -1,
+  "removeActionType" : 1,
   "removeOrder" : 0,
   "serviceCodeName" : "project",
   "cloneRS" : true,

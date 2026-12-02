@@ -3,7 +3,7 @@
   "defaultParamName" : "Default",
   "dynaModelFilePath" : "PSMODULES/ProjMgmt/PSDATAENTITIES/board/PSDELOGICS/before_remove.json",
   "logicName" : "删除看板之前判断",
-  "memo" : "删除看板之前，判断项目下看板数量。必须保留一个看板",
+  "memo" : "独立删除看板时保留至少一个看板；仅可信项目删除级联可移除最后一个看板",
   "name" : "删除看板之前判断",
   "getPSDELogicNodes" : [ {
     "codeName" : "Begin",
@@ -43,7 +43,7 @@
     "getPSDELogicLinks" : [ {
       "getDstPSDELogicNode" : {
         "modelref" : true,
-        "id" : "RAWSQLCALL1"
+        "id" : "CheckParentCascade"
       },
       "name" : "连接名称",
       "getSrcPSDELogicNode" : {
@@ -56,6 +56,61 @@
       "id" : "Default"
     },
     "topPos" : 369
+  }, {
+    "codeName" : "CheckParentCascade",
+    "logicNodeType" : "RAWSFCODE",
+    "codeType" : "Groovy",
+    "name" : "校验项目权限和可信删除级联",
+    "code" : "def stored = logic.param('Default').getReal()\ndef result = logic.param('project').getReal()\nresult.set('cascade_remove', 0)\ndef projectId = stored.get('project_id')\ndef board = sys.getDataEntityRuntime('board')\ndef project = sys.getDataEntityRuntime('project')\ndef relation = board.getPSDataEntity().getMinorPSDERs()?.find { it.getDynaModelFilePath() == 'PSMODULES/ProjMgmt/PSDATAENTITIES/board/PSDERS/DER1N_BOARD_PROJECT_PROJECT_ID.json' }\ndef cascading = net.ibizsys.runtime.dataentity.CascadeRemoveContext.isActive(project, projectId, relation, board)\ndef actor = net.ibizsys.runtime.util.ActionSessionManager.getCurrentSessionMust().getUserContext()\ndef privilege = cascading ? 'DELETE' : 'SUBDATA'\nif (actor == null || actor.isAnonymoususer() || !actor.getUserid()?.trim() || !actor.getOrgid()?.trim() || projectId == null || !project.getDataEntityAccessManager().testDataAccessActionIf(actor, projectId, privilege)) {\n    def language = org.springframework.context.i18n.LocaleContextHolder.getLocale().getLanguage()\n    def message = language == 'zh' ? '需要项目删除或写入权限' : 'Project delete or write permission is required'\n    throw new net.ibizsys.runtime.util.ErrorException(message, net.ibizsys.runtime.util.Errors.ACCESSDENY)\n}\nif (cascading) {\n    result.set('cascade_remove', 1)\n}",
+    "getPSDELogicLinks" : [ {
+      "getDstPSDELogicNode" : {
+        "modelref" : true,
+        "id" : "END1"
+      },
+      "name" : "可信项目删除级联",
+      "getPSDELogicLinkGroupCond" : {
+        "groupOP" : "AND",
+        "logicType" : "GROUP",
+        "getPSDELogicLinkConds" : [ {
+          "condOP" : "EQ",
+          "dstFieldName" : "cascade_remove",
+          "getDstLogicParam" : {
+            "modelref" : true,
+            "id" : "project"
+          },
+          "logicType" : "SINGLE",
+          "paramValue" : "1"
+        } ]
+      },
+      "getSrcPSDELogicNode" : {
+        "modelref" : true,
+        "id" : "CheckParentCascade"
+      }
+    }, {
+      "getDstPSDELogicNode" : {
+        "modelref" : true,
+        "id" : "RAWSQLCALL1"
+      },
+      "name" : "独立删除仍检查看板数量",
+      "getPSDELogicLinkGroupCond" : {
+        "groupOP" : "AND",
+        "logicType" : "GROUP",
+        "getPSDELogicLinkConds" : [ {
+          "condOP" : "NOTEQ",
+          "dstFieldName" : "cascade_remove",
+          "getDstLogicParam" : {
+            "modelref" : true,
+            "id" : "project"
+          },
+          "logicType" : "SINGLE",
+          "paramValue" : "1"
+        } ]
+      },
+      "getSrcPSDELogicNode" : {
+        "modelref" : true,
+        "id" : "CheckParentCascade"
+      }
+    } ]
   }, {
     "codeName" : "RAWSQLCALL1",
     "getDstPSDELogicParam" : {
