@@ -1,0 +1,28 @@
+{
+  "actionHolder": 1,
+  "actionMode": "CUSTOM",
+  "actionType": "DELOGIC",
+  "codeName": "initialize_addon_settings",
+  "name": "initialize_addon_settings",
+  "logicName": "Initialize product addon settings",
+  "dataAccessAction": "UPDATE",
+  "transactionMode": "REQUIRED",
+  "dynaModelFilePath": "PSMODULES/ProdMgmt/PSDATAENTITIES/product/PSDEACTIONS/initialize_addon_settings.json",
+  "getPSDEActionInput": {
+    "name": "Initialize_addon_settingsInput",
+    "getPSDEMethodDTO": {
+      "modelref": true,
+      "id": "product_dto"
+    },
+    "type": "DTO"
+  },
+  "getPSDEActionReturn": {
+    "name": "Initialize_addon_settingsResult",
+    "type": "VOID"
+  },
+  "getPSDELogic": {
+    "modelref": true,
+    "path": "PSMODULES/ProdMgmt/PSDATAENTITIES/product/PSDELOGICS/initialize_addon_settings.json"
+  },
+  "enableFront": false
+}

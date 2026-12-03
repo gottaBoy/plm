@@ -149504,7 +149504,7 @@
       "requestParamType" : "ENTITY",
       "requestPath" : "/fetch_user",
       "uniqueTag" : "PRODUCT__FETCH__USER"
-    } ],
+    } , {"codeName":"initialize_addon_settings","dataAccessAction":"UPDATE","methodType":"DEACTION","name":"initialize_addon_settings","getPSDEAction":{"modelref":true,"path":"PSMODULES/ProdMgmt/PSDATAENTITIES/product/PSDEACTIONS/initialize_addon_settings.json"},"getPSDEServiceAPIMethodInput":{"name":"Input","getPSDEMethodDTO":{"modelref":true,"id":"product_dto"},"type":"DTO"},"getPSDEServiceAPIMethodReturn":{"name":"Result","type":"VOID"},"requestMethod":"POST","requestParamType":"ENTITY","requestPath":"/initialize_addon_settings","uniqueTag":"PRODUCT__DEACTION__INITIALIZE_ADDON_SETTINGS","needResourceKey":true} ],
     "getPSDataEntity" : {
       "modelref" : true,
       "path" : "PSMODULES/ProdMgmt/PSDATAENTITIES/product.json"

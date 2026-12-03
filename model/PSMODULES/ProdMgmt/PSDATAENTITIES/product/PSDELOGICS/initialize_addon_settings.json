@@ -1,0 +1,73 @@
+{
+  "codeName": "initialize_addon_settings",
+  "defaultParamName": "Default",
+  "dynaModelFilePath": "PSMODULES/ProdMgmt/PSDATAENTITIES/product/PSDELOGICS/initialize_addon_settings.json",
+  "logicName": "Initialize product addon settings",
+  "name": "Initialize product addon settings",
+  "memo": "Explicit first-use initialization; existing owner configuration is never migrated on reads or retries.",
+  "getPSDELogicNodes": [
+    {
+      "codeName": "Begin",
+      "logicNodeType": "BEGIN",
+      "name": "Begin",
+      "parallelOutput": true,
+      "getPSDELogicLinks": [
+        {
+          "name": "Initialize",
+          "getSrcPSDELogicNode": {
+            "modelref": true,
+            "id": "Begin"
+          },
+          "getDstPSDELogicNode": {
+            "modelref": true,
+            "id": "InitializeSettings"
+          }
+        }
+      ]
+    },
+    {
+      "codeName": "InitializeSettings",
+      "logicNodeType": "RAWSFCODE",
+      "codeType": "Groovy",
+      "name": "Initialize settings in authorized transaction",
+      "code": "def fail = { String code, boolean denied = false ->\n    def zh = org.springframework.context.i18n.LocaleContextHolder.getLocale().getLanguage() == 'zh'\n    def message = denied ? (zh ? '\\u9700\\u8981\\u4ea7\\u54c1\\u8bbe\\u7f6e\\u66f4\\u65b0\\u6743\\u9650' : 'Product settings update permission is required') :\n        (zh ? '\\u4ea7\\u54c1\\u7ec4\\u4ef6\\u521d\\u59cb\\u5316\\u914d\\u7f6e\\u65e0\\u6548' : 'Product addon initialization configuration is invalid')\n    throw new net.ibizsys.runtime.util.ErrorException(message + ' [' + code + ']',\n        denied ? net.ibizsys.runtime.util.Errors.ACCESSDENY : net.ibizsys.runtime.util.Errors.INPUTERROR)\n}\ndef session = net.ibizsys.runtime.util.ActionSessionManager.getCurrentSessionMust()\ndef actor = session.getUserContext()\ndef incoming = logic.param('Default').getReal()\ndef ownerId = incoming.get('id')\nif (actor == null || actor.isAnonymoususer() || !actor.getUserid()?.trim() ||\n    !actor.getOrgid()?.trim() || !(ownerId instanceof String) || !ownerId.trim() ||\n    ownerId.trim() != ownerId || ownerId.length() > 100) {\n    fail('ADDON_INIT_ACCESS', true)\n}\ndef product = sys.getDataEntityRuntime('product')\nif (!product.getDataEntityAccessManager().testDataAccessActionIf(actor, ownerId, 'UPDATE')) {\n    fail('ADDON_INIT_ACCESS', true)\n}\n// A Create may retain the previously selected navigation product in appContext.\n// Only the exact DTO owner ID, persisted identity and native ACL select this target.\nif ((incoming.get('product_id') != null && incoming.get('product_id') != ownerId) ||\n    (incoming.get('owner_id') != null && incoming.get('owner_id') != ownerId) ||\n    (incoming.get('owner_type') != null && incoming.get('owner_type') != 'product') ||\n    (incoming.get('owner_subtype') != null && incoming.get('owner_subtype') != '')) {\n    fail('ADDON_INIT_CONTEXT', true)\n}\ndef stored = product.getSimpleEntity(ownerId)\nif (stored == null || stored.get('id') != ownerId ||\n    stored.get('is_deleted')?.toString() != '0' || stored.get('is_archived')?.toString() != '0') {\n    fail('ADDON_INIT_RESOURCE', true)\n}\nif (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive() ||\n    org.springframework.transaction.support.TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {\n    fail('ADDON_INIT_TRANSACTION')\n}\ndef addon = sys.getDataEntityRuntime('addon')\ndef fetch = { boolean templates ->\n    def filter = addon.createSearchContext()\n    filter.eq('owner_type', 'product').limit(1001).count(true)\n    if (templates) { filter.nvl('owner_id') } else { filter.eq('owner_id', ownerId) }\n    def page = addon.fetchDataSet('Default', null, [filter] as Object[])\n    if (page == null || page.getTotalElements() != page.getContent().size() ||\n        page.getContent().size() > 1000) {\n        fail('ADDON_INIT_INCOMPLETE')\n    }\n    page.getContent()\n}\ndef enabled = { Object value ->\n    // ADDON.IS_ENABLED has the existing model defaultValue 1.\n    if (value == null) { return 1 }\n    if (value == 0 || value == '0' || value == false) { return 0 }\n    if (value == 1 || value == '1' || value == true) { return 1 }\n    fail('ADDON_INIT_ENABLED')\n}\ndef validate = { List rows, boolean templates ->\n    def types = new LinkedHashMap()\n    rows.each { row ->\n        def type = row.get('addon_type')\n        if (!(type instanceof String) || !type || type.length() > 100 ||\n            type.trim() != type || type.find(/[\\x00-\\x1f\\x7f]/)) {\n            fail('ADDON_INIT_TYPE')\n        }\n        if (row.get('owner_type') != 'product' ||\n            (row.get('owner_subtype') != null && row.get('owner_subtype') != '') ||\n            (templates ? row.get('owner_id') != null : row.get('owner_id') != ownerId)) {\n            fail('ADDON_INIT_FOREIGN')\n        }\n        if (types.containsKey(type)) { fail('ADDON_INIT_DUPLICATE') }\n        enabled(row.get('is_enabled'))\n        types.put(type, row)\n    }\n    types\n}\ndef owners = fetch(false)\nvalidate(owners, false)\n// Existing, stale or partially configured resources are not template migrations.\nif (!owners.isEmpty()) { return }\ndef templates = validate(fetch(true), true)\ndef planned = []\ndef keys = new HashSet()\ntemplates.keySet().sort().each { type ->\n    def template = templates.get(type)\n    def fresh = addon.createEntity()\n    ['name', 'description', 'order_value', 'setting_model'].each { field ->\n        def value = template.get(field)\n        if (value != null) { fresh.set(field, value) }\n    }\n    fresh.set('addon_type', type)\n    fresh.set('owner_type', 'product')\n    fresh.set('owner_subtype', null)\n    fresh.set('owner_id', ownerId)\n    fresh.set('is_enabled', enabled(template.get('is_enabled')))\n    if (!addon.fillEntityKeyValue(fresh) || fresh.get('id') == null ||\n        !keys.add(fresh.get('id'))) {\n        fail('ADDON_INIT_NATIVE_KEY')\n    }\n    planned.add(fresh)\n}\n// Create is intentional here; duplicate-key or later failures propagate for rollback.\n// Never use Save/upsert, which could overwrite another initializer or owner edits.\nplanned.each { fresh -> addon.create(fresh) }\n",
+      "getPSDELogicLinks": [
+        {
+          "name": "End",
+          "getSrcPSDELogicNode": {
+            "modelref": true,
+            "id": "InitializeSettings"
+          },
+          "getDstPSDELogicNode": {
+            "modelref": true,
+            "id": "END1"
+          }
+        }
+      ]
+    },
+    {
+      "codeName": "END1",
+      "logicNodeType": "END",
+      "name": "End"
+    }
+  ],
+  "getPSDELogicParams": [
+    {
+      "codeName": "Default",
+      "name": "Product",
+      "logicName": "Product",
+      "getParamPSDataEntity": {
+        "modelref": true,
+        "path": "PSMODULES/ProdMgmt/PSDATAENTITIES/product.json"
+      },
+      "default": true,
+      "entityParam": true
+    }
+  ],
+  "getStartPSDELogicNode": {
+    "modelref": true,
+    "id": "Begin"
+  },
+  "enableBackend": true,
+  "enableFront": false
+}
