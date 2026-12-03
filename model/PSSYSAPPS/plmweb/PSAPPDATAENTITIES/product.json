@@ -5454,7 +5454,7 @@
     "methodType" : "FILTERACTION",
     "name" : "FILTERUPDATE",
     "builtinMethod" : true
-  } ],
+  } , {"actionMode":"CUSTOM","codeName":"initialize_addon_settings","methodType":"DEACTION","name":"initialize_addon_settings","getPSAppDEMethodInput":{"name":"Input","getPSAppDEMethodDTO":{"modelref":true,"id":"product_dto"},"type":"DTO"},"getPSAppDEMethodReturn":{"name":"Result","type":"VOID"},"getPSDEAction":{"modelref":true,"path":"PSMODULES/ProdMgmt/PSDATAENTITIES/product/PSDEACTIONS/initialize_addon_settings.json"},"getPSDEOPPriv":{"modelref":true,"id":"UPDATE"},"getPSDEServiceAPIMethod":{"modelref":true,"id":"initialize_addon_settings"},"requestMethod":"POST","requestParamType":"ENTITY","requestPath":"/initialize_addon_settings","builtinMethod":false,"needResourceKey":true} ],
   "getAllPSAppDEUIActions" : [ {
     "actionTarget" : "SINGLEKEY",
     "caption" : "激活",
@@ -6139,7 +6139,7 @@
     "globalUIAction" : true,
     "reloadData" : true,
     "id" : "relation_project@product"
-  } ],
+  } , {"actionTarget":"NONE","caption":"初始化组件设置","codeName":"initialize_addon_settings","dataAccessAction":"UPDATE","fullCodeName":"product_initialize_addon_settings","name":"初始化组件设置","getPSAppDEMethod":{"modelref":true,"id":"initialize_addon_settings"},"getPSAppDataEntity":{"modelref":true,"path":"PSSYSAPPS/plmweb/PSAPPDATAENTITIES/product.json"},"getPSDEOPPriv":{"modelref":true,"id":"UPDATE"},"frontProcessType":"OTHER","uIActionMode":"FRONT","uIActionTag":"initialize_addon_settings","uIActionType":"DEUIACTION","scriptCode":"const productId = context.product;\nif (typeof productId !== 'string' || !productId || productId.trim() !== productId || productId.length > 100) {\n  throw new Error(ibiz.i18n.t('runtime.uiAction.dataPrimaryKey'));\n}\nconst callContext = context.clone();\nconst app = ibiz.hub.getApp(context.srfappid);\nconst result = await app.deService.exec(\n  'plmweb.product', 'initialize_addon_settings', callContext, { id: productId }, {},\n);\nif (result?.ok !== true) {\n  return { cancel: true };\n}\nreturn { nextContext: callContext };\n","confirmMsg":"从模板初始化当前产品的组件设置？已有设置将保留。","enableConfirm":true,"reloadData":true,"refreshMode":1,"showBusyIndicator":true,"noPrivDisplayMode":2,"tooltip":"初始化组件设置","id":"initialize_addon_settings@product"} ],
   "getAllPSAppDEUILogics" : [ {
     "codeName" : "after_new_product_re_project",
     "defaultParamName" : "Default",
