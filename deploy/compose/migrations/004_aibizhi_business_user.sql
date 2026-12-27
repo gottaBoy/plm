@@ -24,4 +24,3 @@ DELETE FROM `sys_role_member`
 WHERE `ID` = 'aibizhi'
   AND `ROLE_ID` = 'ROLE_APIUSERS'
   AND `MEMBER_UID` = 'aibizhi';
-

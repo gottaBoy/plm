@@ -6,7 +6,7 @@
   "caption" : "核心产品功能",
   "codeName" : "ps_core_prd_func_modeling_ide_html_view",
   "dynaModelFilePath" : "PSSYSAPPS/plmweb/PSAPPDEVIEWS/ps_core_prd_func_modeling_ide_html_view.json",
-  "htmlUrl" : "https://plm.ibizlab.cn/modeling/index.html",
+  "htmlUrl" : "http://127.0.0.1:32009/modeldesign/#/psdevslnsys=28F7326A-7C72-4C2D-A497-A16372ABBADC/modelingindex/-",
   "name" : "PSCorePrdFuncmodeling_ide_html_view",
   "getPSAppDataEntity" : {
     "modelref" : true,

@@ -1,0 +1,10 @@
+# Use after starting the source-built platform with source-built-local.env.
+# This changes only the standard native entries' platform upstream, not models,
+# plugin mappings, source receipts, or the legacy platform containers.
+services:
+  modelingweb-native-central:
+    environment:
+      NATIVE_PLATFORM_HOST: ibiz-ebsx-allinone-local
+  modelingweb-native-modeldesign:
+    environment:
+      NATIVE_PLATFORM_HOST: ibiz-ebsx-allinone-local

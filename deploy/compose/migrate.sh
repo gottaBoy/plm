@@ -14,6 +14,11 @@ MYSQL_PASSWORD="${AIBIZ_MYSQL_PASSWORD:-plm@2024}"
 MYSQL_ROOT_USER="${AIBIZ_MYSQL_ROOT_USER:-root}"
 MYSQL_ROOT_PASSWORD="${AIBIZ_MYSQL_ROOT_PASSWORD:-Mysql@2022}"
 
+if ! MYSQL_CLIENT=$(docker exec "$MYSQL_CONTAINER" sh -c 'if command -v mysql >/dev/null 2>&1; then command -v mysql; elif [ -x /opt/bitnami/mysql/bin/mysql ]; then printf /opt/bitnami/mysql/bin/mysql; else exit 1; fi'); then
+  printf 'mysql client not found in container: %s\n' "$MYSQL_CONTAINER" >&2
+  exit 1
+fi
+
 if [ ! -d "$MIGRATION_DIR" ]; then
   printf 'migration directory not found: %s\n' "$MIGRATION_DIR" >&2
   exit 1
@@ -48,7 +53,8 @@ for migration in "${migrations[@]}"; do
 
   printf 'Applying %s to %s\n' "$migration_name" "$database"
   docker exec -i "$MYSQL_CONTAINER" \
-    mysql --batch --default-character-set=utf8mb4 \
+    "$MYSQL_CLIENT" --batch --default-character-set=utf8mb4 \
+      --host=127.0.0.1 --protocol=TCP \
       --user="$MYSQL_ROOT_USER" --password="$MYSQL_ROOT_PASSWORD" "$database" \
       <"$migration"
 done

@@ -39,6 +39,14 @@ function renderCompose(files) {
   });
 }
 
+test('nonroot UAA log tmpfs starts with its configured application owner', () => {
+  const rendered = renderCompose([composeFile]);
+  assert.equal(rendered.status, 0, 'The existing Compose source must render without deploying services');
+  const service = JSON.parse(rendered.stdout).services['ibizlab-uaa-api'];
+  assert.equal(service.pull_policy, 'never');
+  assert.deepEqual(service.tmpfs, ['/opt/uaa/logs:rw,noexec,nosuid,size=64m,uid=65532,gid=65532,mode=0755']);
+});
+
 test('the formal Modeling Web service is local and does not use the remote runner', () => {
   const rendered = renderCompose([composeFile]);
   assert.equal(rendered.status, 0, rendered.stderr || rendered.error?.message);
@@ -91,6 +99,37 @@ test('the development Compose stack uses the local source-built Modeling image',
     /image: \$\{AIBIZ_MODELING_IMAGE:-aibiz\/modelingservice-arm64:source-built\}/,
   );
   assert.match(service, /pull_policy: never/);
+});
+
+test('PLM embeds Modeling with the solution-system route context', () => {
+  const rendered = renderCompose([composeFile]);
+  assert.equal(rendered.status, 0, rendered.stderr || rendered.error?.message);
+  const service = JSON.parse(rendered.stdout).services.plmweb;
+  assert.match(
+    service.environment.MODELINGWEBURL,
+    /^http:\/\/127\.0\.0\.1:32009\/modeldesign\/#\/psdevslnsys=28F7326A-7C72-4C2D-A497-A16372ABBADC\/modelingindex\/-$/,
+  );
+});
+
+test('Modeling mounts the freshly built local provider JAR', () => {
+  const rendered = renderCompose([composeFile]);
+  assert.equal(rendered.status, 0, rendered.stderr || rendered.error?.message);
+  const service = JSON.parse(rendered.stdout).services.modelingservice;
+  assert.ok(service.volumes.some(volume =>
+    volume.type === 'bind' &&
+    volume.source === join(root, 'ibiz-service-hub/ibiz-service-runner/ibizservicerunner-provider.jar') &&
+    volume.target === '/ibizservicerunner-provider.jar' &&
+    volume.read_only === true));
+});
+
+test('Modeling health requires an HTTP response, not an open TCP port', () => {
+  const rendered = renderCompose([composeFile]);
+  assert.equal(rendered.status, 0, rendered.stderr || rendered.error?.message);
+  const healthcheck = JSON.parse(rendered.stdout).services.modelingservice.healthcheck;
+  assert.equal(healthcheck.test[0], 'CMD-SHELL');
+  assert.match(healthcheck.test[1], /curl .*--max-time 4 http:\/\/127\.0\.0\.1:32002\//);
+  assert.match(healthcheck.test[1], /\$code.*401.*\$code.*200/);
+  assert.doesNotMatch(healthcheck.test[1], /wait-for\.sh/);
 });
 
 test('the development Compose stack pins Modeling to the ibizapi datasource', () => {

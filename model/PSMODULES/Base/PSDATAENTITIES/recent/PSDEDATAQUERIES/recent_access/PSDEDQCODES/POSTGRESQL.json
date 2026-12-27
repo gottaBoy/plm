@@ -3,7 +3,7 @@
   "name" : "PostgreSQL",
   "getPSDEDataQueryCodeConds" : [ {
     "condType" : "CUSTOM",
-    "customCond" : "( t1.TYPE = '2'  AND  t1.CREATE_MAN = #{ctx.sessioncontext.srfpersonid}  AND  t1.IS_DELETED = 0 )",
+    "customCond" : "( t1.TYPE = '2'  AND  t1.CREATE_MAN = #{ctx.sessioncontext.srfpersonid}  AND  t1.IS_DELETED = 0  AND  (\n    (\n      t1.OWNER_SUBTYPE = 'page'\n      AND EXISTS (\n        SELECT 1 FROM page t3\n        INNER JOIN space t4 ON t4.ID = t3.SPACE_ID AND t4.IS_DELETED = 0\n        WHERE t3.ID = t1.OWNER_ID\n          AND t3.IS_ARCHIVED = 0\n          AND t3.IS_DELETED = 0\n      )\n    )\n    OR (\n      t1.OWNER_SUBTYPE = 'space'\n      AND EXISTS (\n        SELECT 1 FROM space t3\n        WHERE t3.ID = t1.OWNER_ID\n          AND t3.IS_DELETED = 0\n      )\n    )\n    OR t1.OWNER_SUBTYPE NOT IN ('page', 'space')\n  ) )",
     "name" : "查询条件"
   } ],
   "getPSDEDataQueryCodeExps" : [ {

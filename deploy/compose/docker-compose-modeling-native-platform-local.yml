@@ -3,7 +3,7 @@
 services:
   modelingweb-candidate-central:
     environment:
-      NATIVE_PLATFORM_HOST: ibiz-ebsx-allinone-local
+      NATIVE_PLATFORM_HOST: ibiz-ebsx-allinone
   modelingweb-candidate-modeldesign:
     environment:
-      NATIVE_PLATFORM_HOST: ibiz-ebsx-allinone-local
+      NATIVE_PLATFORM_HOST: ibiz-ebsx-allinone

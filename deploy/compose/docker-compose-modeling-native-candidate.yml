@@ -40,7 +40,6 @@ x-native-candidate-env: &native-candidate-env
   ISLOCALMODEL: "true"
   ISSAASMODE: "false"
   ENABLEMQTT: "false"
-  PLUGINBASEURL: ./plugins
   LOCAL_DIST_SOURCE: /opt/aibiz/local-dist
 
 services:
@@ -54,6 +53,7 @@ services:
       APPCODE: central
       APICODE: ibizmodeling__central
       BASEURL: ibizmodeling__central
+      PLUGINBASEURL: http://127.0.0.1:${MODELING_CANDIDATE_CENTRAL_PORT:-32008}/central/plugins
 
   modelingweb-candidate-modeldesign:
     <<: *native-candidate-web
@@ -65,3 +65,4 @@ services:
       APPCODE: modeldesign
       APICODE: ibizmodeling__modeldesign
       BASEURL: ibizmodeling__modeldesign
+      PLUGINBASEURL: http://127.0.0.1:${MODELING_CANDIDATE_MODELDESIGN_PORT:-32009}/modeldesign/plugins

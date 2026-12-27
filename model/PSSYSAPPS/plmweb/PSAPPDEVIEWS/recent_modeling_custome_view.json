@@ -55,7 +55,7 @@
       "logicTrigger" : "VIEWEVENT",
       "logicType" : "SCRIPT",
       "name" : "LOGIC",
-      "scriptCode" : "console.log('进行跳转')\r\nwindow.open('http://plm.ibizlab.cn/modeling/start/', '_self');"
+          "scriptCode" : "console.log('进行跳转')\r\nwindow.open((window.Environment?.modelingWebUrl || 'http://127.0.0.1:32009/modeldesign/#/psdevslnsys=28F7326A-7C72-4C2D-A497-A16372ABBADC/modelingindex/-').replace(/\\/+$/, ''), '_self');"
     } ],
     "getPSControls" : [ {
       "getCapPSLanguageRes" : {

@@ -1,0 +1,9 @@
+# Isolated source-built platform lane. The formal source-local lane is routed
+# by docker-compose-modeling-native-platform-local.yml.
+services:
+  modelingweb-candidate-central:
+    environment:
+      NATIVE_PLATFORM_HOST: ibiz-ebsx-allinone-local
+  modelingweb-candidate-modeldesign:
+    environment:
+      NATIVE_PLATFORM_HOST: ibiz-ebsx-allinone-local

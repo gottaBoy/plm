@@ -52,14 +52,38 @@ $ cd plm/deploy/compose
 $ ./migrate.sh
 ```
 
+`006_modeling_local_jdbc.sql` 只修复原始本地 Docker 模型库实例的精确旧连接
+URL，追加 `useSSL=false`。该预置 MySQL 5.7 实例仅提供 TLSv1/1.1，JDK 17
+禁用这些旧协议；此迁移不修改 JVM 安全策略。实例标识、数据库类型、库名和
+完整旧 URL 必须同时匹配。自定义参数、显式 TLS 参数、大小写或尾随空格
+不同的 URL 均保持不变，重复执行不再更新。
+
+这一策略以 Compose 内的 `mysql` 是本机预置容器为前提；若同名主机被
+代理或 DNS 指向远程数据库，不应沿用该预置实例和旧 URL。远程实例应明确
+配置可验证的 TLS 连接。`modelingservice/sql/init.sql` 是一次性初始化数据，
+不是可重复迁移，不要重跑该文件。
+
+修复后运行真实 MySQL 回归：
+
+```bash
+$ cd "$WORKSPACE_ROOT"
+$ node --test scripts/tests/modeling-local-jdbc.test.mjs
+$ npm run test:modeling-local-jdbc --prefix scripts
+```
+
+真实测试在临时表中验证迁移边界与幂等性，然后只读检查实际预置实例；不会
+写入持久业务数据。报告记录迁移 SHA-256，保存在
+`.artifacts/local-model-jdbc/<run-id>/report.json`。数据库连接通过并不证明
+权限隔离、原生编辑器或完整源码本地化验收通过。
+
 本地修改 `modelingweb/app` 后，先构建前端；需要将宿主机最新 `dist` 覆盖进
 正在运行的容器时，再使用可选的 local dist overlay：
 
 ```bash
-$ cd /Users/minyi/workspace/aibiz/modelingweb/app
+$ cd "$WORKSPACE_ROOT/modelingweb/app"
 $ pnpm build
-$ cd /Users/minyi/workspace/aibiz
-$ AIBIZ_USE_LOCAL_WEB_DIST=true scripts/restart-modeling-stack.sh
+$ cd "$WORKSPACE_ROOT"
+$ AIBIZ_USE_LOCAL_WEB_DIST=true "$WORKSPACE_ROOT/scripts/restart-modeling-stack.sh"
 ```
 
 该脚本重建 `ibiz-ebsx-allinone`、`modeling-plugins` 和 `modelingweb`，确保 `emqx`、
@@ -86,7 +110,7 @@ $ docker compose \
 基础镜像 digest，并生成构建回执：
 
 ```bash
-$ cd ibiz-service-hub
+$ cd "$WORKSPACE_ROOT/ibiz-service-hub"
 $ ./scripts/build-local-images.sh \
     --platform linux/arm64 \
     --tag 8.1.0.584.1-local \
@@ -124,6 +148,23 @@ $ AIBIZ_ALLINONE_PORT=30000 AIBIZ_GATEWAY_PORT=30086 \
 网络错误、404 路由错误和认证失败均会失败退出，报告写入
 `.artifacts/source-platform-smoke/<timestamp>/`，不会输出密码或 token。
 
+保留正式平台时使用已记录版本的独立本地端口配置：
+
+```bash
+$ docker compose --env-file .dev --env-file source-built-local.env \
+    -f docker-compose-platform-local.yml \
+    up -d --no-deps --no-build --pull never \
+    ibiz-ebsx-allinone-local ibiz-ebsx-gateway-local
+$ AIBIZ_ALLINONE_PORT=30100 AIBIZ_GATEWAY_PORT=30186 ./source-platform-smoke.sh
+```
+
+`source-built-local.env` 固定本地镜像、JDK digest 和 30100/30186 端口；先按
+其中的 tag 构建镜像。原生 32008/32009 候选还要应用
+`docker-compose-modeling-native-platform-local.yml` 才会连接本地源码后端，
+并保留插件/服务模型 overlay。完整命令见回归清单第 4 节。应用 overlay
+需要 `modeling` 和 `modeling-native-candidate` 两个 profile，即使使用
+`--no-deps`；否则 Compose 无法解析 `modelingservice` 依赖。
+
 当前本地化范围覆盖 Modeling Web 静态镜像、插件 sidecar 和部署 harness；真实
 iBizModeling Central/ModelDesign 核心模型源码仍未找到，核心模型审计保持
 fail-closed，不能用 PLM 模型替代，也不能据此宣称原生 ModelDesign 集成已完成。
@@ -131,7 +172,7 @@ fail-closed，不能用 PLM 模型替代，也不能据此宣称原生 ModelDesi
 如果出现容器名称冲突，先执行只读诊断：
 
 ```bash
-$ scripts/inspect-compose-conflicts.sh
+$ "$WORKSPACE_ROOT/scripts/inspect-compose-conflicts.sh"
 ```
 
 脚本识别 allinone 的实际 project 标签和 `docker-compose-platform.yml` 或
@@ -147,12 +188,14 @@ $ scripts/inspect-compose-conflicts.sh
 在获准访问本机服务且浏览器可启动的环境，可运行 23 插件双语流程：
 
 ```bash
-$ cd /Users/minyi/workspace/aibiz/modelingweb/app
-$ CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" pnpm smoke:plugins:deployed
+$ cd "$WORKSPACE_ROOT/modelingweb/app"
+$ PLAYWRIGHT_MODULE="$WORKSPACE_ROOT/plm-e2e/node_modules/@playwright/test" \
+    pnpm smoke:plugins:deployed
 ```
 
 该流程先核对客户端产物校验和，再执行真实 `32003` 页面、sidecar API、双语和视口
-用例；2026-09-15 已部署模式报告
+用例。需要指定系统 Chrome 时再设置当前平台有效的 `CHROME_PATH`；Linux、
+Windows 和 Playwright Chromium 不应复用 macOS 的固定路径。2026-09-15 已部署模式报告
 `.artifacts/modeling-plugins/2026-09-15T04-33-37.313Z-aa48b19c/report.json`
 为 46/46 双语用例、92/92 视口通过。测试文档按本次记录的内容/版本清理，清理失败
 会导致 FAIL 并保留 `cleanup.retained` 清单。此模式不重启已有 sidecar，不验证
@@ -160,6 +203,24 @@ PLM 原生模型集成；独立模式 `pnpm smoke:plugins` 才测试临时服务
 新部署 smoke 要求目录接口声明 `conditionalDelete: "revision+sha256"`：
 清理附带 `If-Match` 和 `X-Document-SHA256`，服务端持锁原子检查，避免删除
 同 ID/同数字版本但内容已改变的文档。运行旧镜像时预检会失败，不会自动修改数据。
+
+#### 回归入口
+
+完整执行顺序见
+`$WORKSPACE_ROOT/scripts/docs/FULL-LINK-REGRESSION-CHECKLIST.md`。从本目录
+执行 Compose 合约检查：
+
+```bash
+$ node --test \
+    tests/modeling-readiness.test.mjs \
+    tests/source-platform-smoke.test.mjs
+```
+
+注意：`WORKSPACE_ROOT` 必须指向包含 `plm`、`modelingweb`、`plm-e2e`、
+`scripts` 的工作区根目录；本 README 不再假定某一台机器的绝对路径。
+历史 `docker-compose` 命令仅用于旧环境故障排查，新的回归入口统一使用
+`docker compose` v2。`docker-compose` 二进制不存在时，这些历史命令会失效，
+不应作为验收命令。
 
 > [!TIP]
 > 如果你遇到 Docker 镜像拉不下来的问题，可以在 **deploy/compose/.env** 文件内根据变量 `IMAGE_URL` 的注释提示选择青云（需登录）或者阿里云的相应镜像。

@@ -360,7 +360,7 @@
               "srfaiagent" : "TextAgent_Writing",
               "SHOWWIDESCREEN" : "true",
               "WIDESCREENMODE" : "true",
-              "ENABLEREALTIME" : "true",
+              "ENABLEREALTIME" : "false",
               "codelistid" : "plmweb.formattype_chg",
               "SHOWOUTLINE" : "true",
               "TOOLBARALIGN" : "center",

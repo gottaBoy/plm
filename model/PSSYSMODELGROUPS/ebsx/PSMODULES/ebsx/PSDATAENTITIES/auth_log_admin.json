@@ -452,6 +452,7 @@
       },
       "stdDataType" : 25
     }, {
+      "groupCode" : "MAX(USERID)",
       "name" : "USERID",
       "getPSDEField" : {
         "name" : "USERID",
@@ -505,6 +506,7 @@
       "stdDataType" : 5,
       "enableGroup" : true
     }, {
+      "groupCode" : "MAX(USERID)",
       "name" : "USERID",
       "getPSDEField" : {
         "name" : "USERID",
