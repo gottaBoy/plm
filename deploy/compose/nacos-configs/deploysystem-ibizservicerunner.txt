@@ -1,11 +1,11 @@
 deploysystemid: ibizservicerunner
 settings:
-  repo: https://gitee.com/ibizlab/plm/releases/download/v1.0.2/v1.0.2.zip
+  repo: ''
   branch: main
   product: ibizservicerunner
   group: /EE/OFFICE
   appdatactx:
-    modeldesignpath: https://open.ibizlab.cn/modeldesign/#/
+    modeldesignpath: http://127.0.0.1:32003/modeldesign/#/
     modeldesignmode: v9
   sysdbscheme:
     default:
@@ -17,11 +17,11 @@ settings:
     ibizsysmgr:
       ibizsysmgr:
         serviceurl: lb://uaa-api
-        clientid: aibizhi
-        clientsecret: '123456'
+        clientid: 'AIBIZ_LOCAL_SECRET_REQUIRED'
+        clientsecret: 'AIBIZ_LOCAL_SECRET_REQUIRED'
         ibizsysmgr:
           serviceurl: lb://uaa-api
-          clientid: aibizhi
-          clientsecret: '123456'
+          clientid: 'AIBIZ_LOCAL_SECRET_REQUIRED'
+          clientsecret: 'AIBIZ_LOCAL_SECRET_REQUIRED'
 extension: true
 updatedbschema: true

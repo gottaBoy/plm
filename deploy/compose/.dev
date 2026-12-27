@@ -10,8 +10,7 @@ SYSTEM_CODE_PROFILE=codeserver    #将codeserver改为null禁用
 SYSTEM_CODE_PORT=8080    #Code-Server访问端口
 SYSTEM_CODE_APPPORT=4173    #前段开发访问端口
 SYSTEM_CODE_APIPORT=30351    #后端开发访问端口
-SYSTEM_CODE_PWD=123456    #Code-Server网页版登录密码
-SYSTEM_CODE_REPO=https://oauth2:XXXXXX替换私人令牌XXXXXXXgitee.com/find1024/plm-code.git  #建议fork默认仓库，提供fork后的仓库地址如：https://oauth2:XXXXX私人令牌XXXXXX@gitee.com/find1024/plm.git ，否则会影响代码提交
+SYSTEM_CODE_REPO=https://gitee.com/ibizlab/plm.git  #可替换为自己的可访问fork仓库
 
 # 镜像仓库：提供青云，阿里云、华为云国内加速镜像库。通过注释的方式切换镜像库
 ## 青云镜像库

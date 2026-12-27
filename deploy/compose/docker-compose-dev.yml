@@ -1,14 +1,14 @@
 services:
   #mysql
   mysql:
-    image: ${IMAGE_URL}mysql:5.7.26.ibiz
+    image: ${IMAGE_URL}mysql:5.7.41.ibiz-arm64
     container_name: mysql
     restart: always
     ports:
     - "3306:3306"  
     environment:
     - TZ=Asia/Shanghai
-    - MYSQL_ROOT_PASSWORD=Mysql@2022
+    - MYSQL_ROOT_PASSWORD=${AIBIZ_DEV_MYSQL_MYSQL_ROOT_PASSWORD:-}
     volumes:
     - mysql_data:/var/lib/mysql
     networks:
@@ -34,8 +34,8 @@ services:
     - MYSQL_SERVICE_HOST=mysql
     - MYSQL_SERVICE_DB_NAME=nacos_conf
     - MYSQL_SERVICE_PORT=3306
-    - MYSQL_SERVICE_USER=nacos
-    - MYSQL_SERVICE_PASSWORD=Nacos@2022
+    - MYSQL_SERVICE_USER=${AIBIZ_DEV_NACOS_MYSQL_SERVICE_USER:-}
+    - MYSQL_SERVICE_PASSWORD=${AIBIZ_DEV_NACOS_MYSQL_SERVICE_PASSWORD:-}
     - JVM_XMS=64m
     - JVM_XMX=256m
     - JVM_XMN=128m
@@ -73,8 +73,8 @@ services:
     - EMQX_NAME=emqx
     - EMQX_HOST=emqx
     - EMQX_ALLOW_ANONYMOUS=true
-    - EMQX_DASHBOARD__DEFAULT_USERNAME=admin
-    - EMQX_DASHBOARD__DEFAULT_PASSWORD=admin
+    - EMQX_DASHBOARD__DEFAULT_USERNAME=${AIBIZ_DEV_EMQX_EMQX_DASHBOARD__DEFAULT_USERNAME:-}
+    - EMQX_DASHBOARD__DEFAULT_PASSWORD=${AIBIZ_DEV_EMQX_EMQX_DASHBOARD__DEFAULT_PASSWORD:-}
     - EMQX_LISTENERS__TCP__DEFAULT__BIND=1883
     - EMQX_LISTENERS__WS__DEFAULT__BIND=8083
     - EMQX_RPC__PORT_DISCOVERY=manual
@@ -89,8 +89,10 @@ services:
   #ibiz-ebsx-allinone
   ibiz-ebsx-allinone:
     env_file: .dev
-    image: ${IMAGE_URL}ibiz-ebsx-allinone-rt:8.1.0.570.12.250807
+    image: ${IBIZ_ALLINONE_IMAGE:-aibiz/ibiz-ebsx-allinone-rt:8.1.0.584.1-local-uaa-fix-20261008}
+    pull_policy: never
     container_name: ibiz-ebsx-allinone
+    restart: unless-stopped
     ports:
       - "30000:30000"
     environment:
@@ -99,12 +101,14 @@ services:
       - SPRING_CLOUD_NACOS_DISCOVERY_IP=ibiz-ebsx-allinone
       - SPRING_CLOUD_NACOS_DISCOVERY_SERVER-ADDR=http://nacos:8848
       - SPRING_CLOUD_NACOS_CONFIG_SERVER-ADDR=http://nacos:8848
+      - SPRING_CLOUD_NACOS_DISCOVERY_GROUP=ibiz_config_group
+      - SPRING_CLOUD_NACOS_CONFIG_GROUP=ibiz_config_group
       - SPRING_DATASOURCE_DRIVER-CLASS-NAME=com.mysql.cj.jdbc.Driver
-      - SPRING_DATASOURCE_PASSWORD=9d@A178@
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/a_lab01_3f9ebc219?autoReconnect=true&useUnicode=true&characterEncoding=UTF-8&useOldAliasMetadataBehavior=true&serverTimezone=GMT%2B8&allowMultiQueries=true&useSSL=false
-      - SPRING_DATASOURCE_USERNAME=a_lab01_3f9ebc219
-      - SPRING_DATASOURCE_DEFAULTSCHEMA=a_lab01_3f9ebc219
-      - JAVA_OPTS=-Xms1024m -Xmx3072m -Xss512K
+      - SPRING_DATASOURCE_PASSWORD=${AIBIZ_DEV_PLATFORM_SPRING_DATASOURCE_PASSWORD:-}
+      - SPRING_DATASOURCE_URL=${AIBIZ_DEV_PLATFORM_SPRING_DATASOURCE_URL:-}
+      - SPRING_DATASOURCE_USERNAME=${AIBIZ_DEV_PLATFORM_SPRING_DATASOURCE_USERNAME:-}
+      - SPRING_DATASOURCE_DEFAULTSCHEMA=${AIBIZ_DEV_PLATFORM_SPRING_DATASOURCE_DEFAULTSCHEMA:-}
+      - JAVA_OPTS=-Xms1024m -Xmx3072m -Xss512K --add-exports=java.naming/com.sun.jndi.ldap=ALL-UNNAMED -Duaa.serviceurl=http://ibizlab-uaa-api:32666
       - IBIZ_SERVICEHUB_INITMODE=auto      
       - ALLINONE_PREPARE_LIQUIBASE_DRIVER=true
     volumes:
@@ -126,7 +130,8 @@ services:
   #ibizlab-uaa-api
   ibizlab-uaa-api:
     env_file: .dev
-    image: ${IMAGE_URL}uaa-standalone:2.1.9-arm64
+    image: ${UAA_IMAGE:-aibiz/uaa:source-built-candidate-new}
+    pull_policy: never
     container_name: ibizlab-uaa-api
     restart: unless-stopped
     ports:
@@ -134,26 +139,47 @@ services:
     environment:
       - TZ=Asia/Shanghai  
       - SERVER_PORT=32666
+      - UAA_COMMAND=${UAA_COMMAND:-}
       - IBIZ_SERVICEHUB_ID=ibizuaa
       - SPRING_CLOUD_NACOS_DISCOVERY_IP=ibizlab-uaa-api
       - SPRING_CLOUD_NACOS_DISCOVERY_SERVER-ADDR=http://nacos:8848
       - SPRING_CLOUD_NACOS_CONFIG_SERVER-ADDR=http://nacos:8848
       - SPRING_CLOUD_NACOS_DISCOVERY_GROUP=ibiz_config_group
       - SPRING_CLOUD_NACOS_CONFIG_GROUP=ibiz_config_group
-      - JAVA_OPTS=-Xms128m -Xmx512m -Xss256K
+      - IBIZ_REF_SERVICE_OU=ibizcloud-ou
+      - JAVA_OPTS=-Xms128m -Xmx512m -Xss256K -Dspring.servlet.multipart.max-file-size=100MB -Dspring.servlet.multipart.max-request-size=100MB -Dspring.cloud.nacos.discovery.server-addr=nacos:8848 -Dspring.cloud.nacos.config.server-addr=nacos:8848 -Dspring.cloud.nacos.discovery.service=uaa-api
+      - SPRING_SERVLET_MULTIPART_MAX-FILE-SIZE=100MB
+      - SPRING_SERVLET_MULTIPART_MAX-REQUEST-SIZE=100MB
+      - SPRING_DATASOURCE_DYNAMIC_PRIMARY=master
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_DRIVER-CLASS-NAME=com.mysql.cj.jdbc.Driver
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME=${AIBIZ_DEV_UAA_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME:-}
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD=${AIBIZ_DEV_UAA_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD:-}
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL=${AIBIZ_DEV_UAA_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL:-}
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_SCHEMA=${AIBIZ_DEV_UAA_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_SCHEMA:-}
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_DRIVER-CLASS-NAME=com.mysql.cj.jdbc.Driver
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_USERNAME=${AIBIZ_DEV_UAA_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_USERNAME:-}
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_PASSWORD=${AIBIZ_DEV_UAA_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_PASSWORD:-}
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_URL=${AIBIZ_DEV_UAA_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_URL:-}
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_SCHEMA=${AIBIZ_DEV_UAA_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_SCHEMA:-}
     networks:
       - agent_network
     depends_on:
       ibiz-ebsx-allinone:
         condition: service_healthy
-    entrypoint: /entrypoint-waitfor.sh
-    command: ibiz-ebsx-allinone:30000
+    entrypoint:
+      - sh
+      - -c
+      - exec $${UAA_COMMAND:-java $$JAVA_OPTS -Duser.timezone=$$TZ -Djava.security.egd=file:/dev/./urandom -jar /uaa-api.jar}
+    command: []
+    tmpfs:
+      - /opt/uaa/logs:rw,noexec,nosuid,size=64m,uid=65532,gid=65532,mode=0755
 
 
   #ibiz-ebsx-gateway
   ibiz-ebsx-gateway:
     env_file: .dev
-    image: ${IMAGE_URL}ibiz-ebsx-gateway:8.1.0.377-b2-arm64
+    image: ${IBIZ_GATEWAY_IMAGE:-aibiz/ibiz-ebsx-gateway:8.1.0.584.1-local-uaa-fix-20261008}
+    pull_policy: never
     container_name: ibiz-ebsx-gateway
     restart: unless-stopped
     ports:
@@ -164,7 +190,10 @@ services:
       - SPRING_CLOUD_NACOS_DISCOVERY_IP=ibiz-ebsx-gateway
       - SPRING_CLOUD_NACOS_DISCOVERY_SERVER-ADDR=http://nacos:8848
       - SPRING_CLOUD_NACOS_CONFIG_SERVER-ADDR=http://nacos:8848
+      - SPRING_CLOUD_NACOS_DISCOVERY_GROUP=ibiz_config_group
+      - SPRING_CLOUD_NACOS_CONFIG_GROUP=ibiz_config_group
       - JAVA_OPTS=-Xms256m -Xmx512m -Xss256K
+      - IBIZ_SLEEP=15
     networks:
       agent_network:
         aliases:
@@ -172,8 +201,11 @@ services:
     depends_on:
       ibizlab-uaa-api:
         condition: service_started
-    entrypoint: /entrypoint-waitfor.sh
-    command: ibizlab-uaa-api:32666
+    entrypoint:
+      - sh
+      - -c
+      - echo "The application will start in $$IBIZ_SLEEP s..." && sleep "$$IBIZ_SLEEP" && exec java $$JAVA_OPTS -Duser.timezone="$$TZ" -Djava.security.egd=file:/dev/./urandom -jar /ibiz-ebsx-gateway.jar
+    command: []
 
 
   #plmservice
@@ -181,6 +213,7 @@ services:
     env_file: .dev
     image: ${IMAGE_URL}ibiz-service-runner:v8.1.0.577.77.plm.260322-arm64
     container_name: plmservice
+    restart: unless-stopped
     ports:
       - "30251:30251"
     networks:
@@ -193,12 +226,12 @@ services:
       - SERVER_PORT=30251
       - IBIZ_SERVICEHUB_INITMODE=auto
       - SPRING_DATASOURCE_DRIVER-CLASS-NAME=com.mysql.cj.jdbc.Driver
-      - SPRING_DATASOURCE_PASSWORD=plm@2024
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/plm?autoReconnect=true&useUnicode=true&characterEncoding=UTF-8&useOldAliasMetadataBehavior=true&serverTimezone=GMT%2B8&allowMultiQueries=true&useSSL=false
-      - SPRING_DATASOURCE_USERNAME=plm
+      - SPRING_DATASOURCE_PASSWORD=${AIBIZ_DEV_PLM_SPRING_DATASOURCE_PASSWORD:-}
+      - SPRING_DATASOURCE_URL=${AIBIZ_DEV_PLM_SPRING_DATASOURCE_URL:-}
+      - SPRING_DATASOURCE_USERNAME=${AIBIZ_DEV_PLM_SPRING_DATASOURCE_USERNAME:-}
       - SYSTEM_REPO=${AIBIZ_SYSTEM_REPO:-https://gitee.com/ibizlab/plm/releases/download/v1.0.2/v1.0.2.zip}
       - MODEL_READINESS_LOGINNAME=${AIBIZ_LOGINNAME:-aibizhi}
-      - MODEL_READINESS_PASSWORD=${AIBIZ_PASSWORD:-123456}
+      - MODEL_READINESS_PASSWORD=${AIBIZ_PASSWORD:-}
       - MODEL_READINESS_URL=http://127.0.0.1:30251/ibizservicerunner/serviceapi/psdelogics/fetchdefault
       - JAVA_OPTS=-Xms512m -Xmx2048m -Xss256K -Dgroovy.grape.report.downloads=true
     volumes:
@@ -217,12 +250,22 @@ services:
   #plmweb
   plmweb:
     env_file: .dev
-    image: ${IMAGE_URL}ibiz-cloud-web-runner:9.0.7.41-alpha.55.plm.251228
+    build:
+      context: ../../../plm-web
+      dockerfile: Dockerfile.plmweb
+      args:
+        NGINX_IMAGE: ${PLM_WEB_NGINX_IMAGE:-nginxinc/nginx-unprivileged:alpine}
+    image: ${PLM_WEB_IMAGE:-aibiz/plmweb:local}
+    pull_policy: never
     container_name: plmweb
+    restart: unless-stopped
     ports:
-      - 30250:80
+      - 30250:8080
     networks:
       - agent_network
+    depends_on:
+      plmservice:
+        condition: service_healthy
     environment:
       - TZ=Asia/Shanghai
       - FILE_PREVIEW_ADDRESS=http://${IPADDR:-10.144.0.1}:30012
@@ -233,12 +276,26 @@ services:
       - APICODE=ibizplm__plmweb
       - BASEURL=ibizplm__plmweb
       - PLUGINBASEURL=./plugins
+      - MODELINGWEBURL=${MODELINGWEBURL:-http://127.0.0.1:32009/modeldesign/#/psdevslnsys=28F7326A-7C72-4C2D-A497-A16372ABBADC/modelingindex/-}
+      - APPTITLE=PLM
       - UPLOADFILEURL=/ibizutil/upload/ibizplm
       - DOWNLOADFILEURL=/ibizutil/download/ibizplm
+      - LOCAL_DIST_SOURCE=/opt/aibiz/local-dist
+      - LOCAL_PLUGIN_SOURCE=/opt/aibiz/local-plugins
     volumes:
-      - ../../../plm-web/public/plugins:/dist/plugins:ro
-    entrypoint: /entrypoint-waitfor.sh
-    command: plmservice:30251
+      - ../../../plm-web/dist:/opt/aibiz/local-dist:ro
+      - ../../../plm-web/public/plugins:/opt/aibiz/local-plugins:ro
+      - ../../model:/app/model:ro
+    entrypoint: /start.sh
+    command: []
+    tmpfs:
+      - /dist:uid=101,gid=101,mode=0755
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--timeout=3", "http://127.0.0.1:8080/ibizplm-plmweb/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
 
   #plmmob
   plmmob:
@@ -298,8 +355,8 @@ services:
     - "${SYSTEM_CODE_APIPORT}:30351"  
     environment:
     - TZ=Asia/Shanghai
-    - git_url=${SYSTEM_CODE_REPO}
-    - login_pwd=${SYSTEM_CODE_PWD}
+    - git_url=${SYSTEM_CODE_REPO:-https://gitee.com/ibizlab/plm.git}
+    - login_pwd=${AIBIZ_DEV_CODE_PASSWORD:-}
     networks:
     - agent_network
 
@@ -348,28 +405,31 @@ services:
       - SPRING_CLOUD_NACOS_DISCOVERY_IP=modelingservice
       - CLOUD_SERVICEURL=http://ibiz-ebsx-allinone:30000
       - CLOUD_ACCESSTOKENURL=http://ibiz-ebsx-allinone:30000/v7/login
-      - CLOUD_CLIENTID=aibizhi
-      - CLOUD_CLIENTSECRET=123456
+      - CLOUD_CLIENTID=${AIBIZ_DEV_MODELING_CLOUD_CLIENTID:-}
+      - CLOUD_CLIENTSECRET=${AIBIZ_DEV_MODELING_CLOUD_CLIENTSECRET:-}
       - IBIZ_SERVICEHUB_LOCALMODE=true
       - IBIZ_DEPLOYSYSTEMS_IBIZMODELING_MODELPATH=/app/model
       - IBIZ_DEPLOYSYSTEMS_IBIZMODELING_EXTENSION=false
       - SPRING_DATASOURCE_DRIVER_CLASS_NAME=com.mysql.cj.jdbc.Driver
-      - SPRING_DATASOURCE_USERNAME=ibizapi
-      - SPRING_DATASOURCE_PASSWORD=Ibizapi@2022
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/ibizapi?autoReconnect=true&useUnicode=true&characterEncoding=UTF-8&useOldAliasMetadataBehavior=true&serverTimezone=GMT%2B8&allowMultiQueries=true&useSSL=false
-      - SPRING_DATASOURCE_DEFAULTSCHEMA=ibizapi
+      - SPRING_DATASOURCE_USERNAME=${AIBIZ_DEV_MODELING_SPRING_DATASOURCE_USERNAME:-}
+      - SPRING_DATASOURCE_PASSWORD=${AIBIZ_DEV_MODELING_SPRING_DATASOURCE_PASSWORD:-}
+      - SPRING_DATASOURCE_URL=${AIBIZ_DEV_MODELING_SPRING_DATASOURCE_URL:-}
+      - SPRING_DATASOURCE_DEFAULTSCHEMA=${AIBIZ_DEV_MODELING_SPRING_DATASOURCE_DEFAULTSCHEMA:-}
       - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_DRIVER_CLASS_NAME=com.mysql.cj.jdbc.Driver
-      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME=ibizapi
-      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD=Ibizapi@2022
-      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL=jdbc:mysql://mysql:3306/ibizapi?autoReconnect=true&useUnicode=true&characterEncoding=UTF-8&useOldAliasMetadataBehavior=true&serverTimezone=GMT%2B8&allowMultiQueries=true&useSSL=false
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME=${AIBIZ_DEV_MODELING_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME:-}
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD=${AIBIZ_DEV_MODELING_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD:-}
+      - SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL=${AIBIZ_DEV_MODELING_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL:-}
       - SERVER_PORT=32002
       - JAVA_OPTS=-Xms512m -Xmx2048m -Xss512K
     volumes:
-      - ../../model:/app/model
+      # Modeling Service consumes the iBizModeling core model. The PLM model
+      # remains mounted only by PLM services below.
+      - ${MODELING_SERVICE_MODEL_ROOT:-../../../vendor-upstream/ibizmodeling-standard/modelapi-core/src/main/resources/model/net/ibizsys/modeling}:/app/model:ro
+      - ../../../ibiz-service-hub/ibiz-service-runner/ibizservicerunner-provider.jar:/ibizservicerunner-provider.jar:ro
     entrypoint: /entrypoint-waitfor.sh
     command: nacos:8848 ibiz-ebsx-gateway:30086
     healthcheck:
-      test: ["CMD", "/wait-for.sh", "-t", "1", "127.0.0.1:32002"]
+      test: ["CMD-SHELL", "code=$$(curl -q --noproxy '*' -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 --max-time 4 http://127.0.0.1:32002/ 2>/dev/null) && { [ \"$$code\" = 401 ] || [ \"$$code\" = 200 ]; }"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -406,9 +466,12 @@ services:
       - APPCODE=modeldesign
       - APICODE=ibizmodeling__modeldesign
       - BASEURL=ibizmodeling__modeldesign
+      - MODELINGWEBURL=${MODELINGWEBURL:-http://127.0.0.1:32009/modeldesign/#/psdevslnsys=28F7326A-7C72-4C2D-A497-A16372ABBADC/modelingindex/-}
       - ISSAASMODE=false
       - ISLOCALMODEL=true
-      - PLUGINBASEURL=http://js.ibizlab.cn
+      # Resolve runtime plugins from the local dist mounted into /dist.
+      # A remote CDN here would bypass the local source/build chain.
+      - PLUGINBASEURL=./plugins
       - LOCAL_DIST_SOURCE=/opt/aibiz/local-dist
     volumes:
       - ../../../modelingweb/nginx-local.conf:/opt/aibiz/nginx-local.conf:ro
@@ -426,6 +489,54 @@ services:
       timeout: 5s
       retries: 6
       start_period: 15s
+
+  #project-owned browser regression portal
+  harness-ui:
+    profiles:
+      - modeling
+    image: ${HARNESS_UI_NODE_IMAGE:-node:22-alpine}
+    container_name: harness-ui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19323:19323"
+    networks:
+      - agent_network
+    environment:
+      - TZ=Asia/Shanghai
+      - AIBIZ_HARNESS_HOST=0.0.0.0
+      - AIBIZ_HARNESS_PORT=19323
+      - AIBIZ_HARNESS_PLM_URL=http://plmweb:8080/ibizplm-plmweb/
+      - AIBIZ_HARNESS_MODELING_URL=http://modelingweb:8080/modeldesign/
+      - AIBIZ_HARNESS_MODELING_DOC_URL=http://modelingweb:8080/modeldesign/doc/
+      - AIBIZ_HARNESS_MODELING_PLUGINS_URL=http://modeling-plugins:4175/healthz
+      - AIBIZ_HARNESS_MODELING_SERVICE_URL=http://modelingservice:32002/ibizmodeling/modelapi/
+      - AIBIZ_HARNESS_PUBLIC_PLM_URL=http://127.0.0.1:30250/ibizplm-plmweb/
+      - AIBIZ_HARNESS_PUBLIC_MODELING_URL=${AIBIZ_HARNESS_PUBLIC_MODELING_URL:-http://127.0.0.1:32009/modeldesign/}
+      - AIBIZ_HARNESS_PUBLIC_MODELING_DOC_URL=${AIBIZ_HARNESS_PUBLIC_MODELING_DOC_URL:-http://127.0.0.1:32009/modeldesign/doc/}
+      - AIBIZ_HARNESS_PUBLIC_MODELING_SERVICE_URL=http://127.0.0.1:32002/ibizmodeling/modelapi/
+      - AIBIZ_HARNESS_REPORT_ROOTS=/app/plm-e2e/playwright-report
+    volumes:
+      - ../../../scripts:/app/scripts:ro
+      - ../../../plm-e2e/playwright-report:/app/plm-e2e/playwright-report:ro
+    working_dir: /app
+    command: ["node", "scripts/harness-ui-server.mjs"]
+    depends_on:
+      plmweb:
+        condition: service_started
+      modelingweb:
+        condition: service_healthy
+      modeling-plugins:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:19323/healthz', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
 
   #modeling-plugins
   modeling-plugins:
@@ -473,7 +584,8 @@ services:
     profiles:
       - modeling  
     env_file: .dev  
-    image: ${IMAGE_URL}task7:v124.2.opensource.25082603
+    image: ${TASK_IMAGE:-aibiz/task7:source-built-2798cec3}
+    pull_policy: never
     container_name: task
     restart: unless-stopped
     ports:
@@ -482,9 +594,9 @@ services:
       - agent_network
     environment:
       - TZ=Asia/Shanghai
-      - DBUSERNAME=ibizapi
-      - DBPASSWORD=Ibizapi@2022
-      - COREDBNAME=ibizapi
+      - DBUSERNAME=${AIBIZ_DEV_TASK_DBUSERNAME:-}
+      - DBPASSWORD=${AIBIZ_DEV_TASK_DBPASSWORD:-}
+      - COREDBNAME=${AIBIZ_DEV_TASK_COREDBNAME:-}
       - DBSERVERIP=mysql
       - DBSERVERPORT=3306
       - TASK_STARTUP_TIMEOUT=${TASK_STARTUP_TIMEOUT:-1800}
@@ -498,8 +610,8 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    entrypoint: ["/bin/bash", "/usr/local/bin/task-entrypoint.sh"]
-    command: ["mysql:3306"]
+    entrypoint: ["bash", "/opt/task7/entrypoint-source.sh"]
+    command: []
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "/bin/bash", "/usr/local/bin/task-entrypoint.sh", "--healthcheck"]

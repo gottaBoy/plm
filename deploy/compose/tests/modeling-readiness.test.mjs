@@ -11,6 +11,7 @@ const root = resolve(directory, '../../../..');
 const script = join(root, 'scripts/modeling-readiness.sh');
 const mockCurl = join(directory, 'fixtures/readiness-curl.mjs');
 const composeFile = join(root, 'plm/deploy/compose/docker-compose-dev.yml');
+const localPlmComposeFile = join(root, 'plm/deploy/compose/docker-compose-plm-local.yml');
 const remoteComposeFile = join(root, 'plm/deploy/compose/docker-compose-modeling-remote.yml');
 const envFile = join(root, 'plm/deploy/compose/.dev');
 const credentials = {
@@ -21,7 +22,7 @@ const token = 'test-token-do-not-print';
 const login = { http: '200', body: JSON.stringify({ token }) };
 const ready = { http: '200', body: '[]' };
 
-function renderCompose(files) {
+function renderCompose(files, overrides = {}) {
   return spawnSync('docker', [
     'compose',
     ...files.flatMap(file => ['-f', file]),
@@ -36,6 +37,8 @@ function renderCompose(files) {
     cwd: root,
     encoding: 'utf8',
     timeout: 10000,
+    env: { ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+      !key.startsWith('AIBIZ_DEV_') && !key.startsWith('AIBIZ_LOCAL_'))), ...overrides },
   });
 }
 
@@ -132,35 +135,44 @@ test('Modeling health requires an HTTP response, not an open TCP port', () => {
   assert.doesNotMatch(healthcheck.test[1], /wait-for\.sh/);
 });
 
-test('the development Compose stack pins Modeling to the ibizapi datasource', () => {
-  const rendered = spawnSync('docker', [
-    'compose',
-    '-f',
-    composeFile,
-    '--env-file',
-    envFile,
-    'config',
-    '--format',
-    'json',
-  ], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: 10000,
+test('the development Compose stack injects both Modeling datasource configurations', () => {
+  const url = 'jdbc:mysql://fixture:3306/ibizapi?useUnicode=true';
+  const rendered = renderCompose([composeFile], {
+    AIBIZ_DEV_MODELING_SPRING_DATASOURCE_USERNAME: 'fixture-modeling-user',
+    AIBIZ_DEV_MODELING_SPRING_DATASOURCE_PASSWORD: credentials.MODEL_READINESS_PASSWORD,
+    AIBIZ_DEV_MODELING_SPRING_DATASOURCE_URL: url,
+    AIBIZ_DEV_MODELING_SPRING_DATASOURCE_DEFAULTSCHEMA: 'ibizapi',
+    AIBIZ_DEV_MODELING_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME: 'fixture-modeling-master',
+    AIBIZ_DEV_MODELING_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD: 'fixture-master-password',
+    AIBIZ_DEV_MODELING_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL: url,
   });
   assert.equal(rendered.status, 0, rendered.stderr || rendered.error?.message);
   const service = JSON.parse(rendered.stdout).services.modelingservice;
   assert.equal(service.environment.SPRING_DATASOURCE_DRIVER_CLASS_NAME, 'com.mysql.cj.jdbc.Driver');
-  assert.equal(service.environment.SPRING_DATASOURCE_USERNAME, 'ibizapi');
-  assert.equal(service.environment.SPRING_DATASOURCE_PASSWORD, 'Ibizapi@2022');
-  assert.match(service.environment.SPRING_DATASOURCE_URL, /\/ibizapi\?/);
+  assert.equal(service.environment.SPRING_DATASOURCE_USERNAME, 'fixture-modeling-user');
+  assert.equal(service.environment.SPRING_DATASOURCE_PASSWORD, credentials.MODEL_READINESS_PASSWORD);
+  assert.equal(service.environment.SPRING_DATASOURCE_URL, url);
   assert.equal(service.environment.SPRING_DATASOURCE_DEFAULTSCHEMA, 'ibizapi');
   assert.equal(
     service.environment.SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_DRIVER_CLASS_NAME,
     'com.mysql.cj.jdbc.Driver',
   );
-  assert.equal(service.environment.SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME, 'ibizapi');
-  assert.equal(service.environment.SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD, 'Ibizapi@2022');
-  assert.match(service.environment.SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL, /\/ibizapi\?/);
+  assert.equal(service.environment.SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME, 'fixture-modeling-master');
+  assert.equal(service.environment.SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD, 'fixture-master-password');
+  assert.equal(service.environment.SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL, url);
+});
+
+test('the local PLM override has no database password or client secret fallback', () => {
+  const rendered = renderCompose([composeFile, localPlmComposeFile], {
+    AIBIZ_LOCAL_SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_URL: 'jdbc:mysql://fixture:3306/biz',
+    AIBIZ_LOCAL_CLOUD_CLIENTSECRET: 'fixture-client-secret',
+  });
+  assert.equal(rendered.status, 0, rendered.stderr || rendered.error?.message);
+  const environment = JSON.parse(rendered.stdout).services.plmservice.environment;
+  assert.equal(environment.SPRING_DATASOURCE_PASSWORD, '');
+  assert.equal(environment.SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_PASSWORD, '');
+  assert.equal(environment.SPRING_DATASOURCE_DYNAMIC_DATASOURCE_DB2_URL, 'jdbc:mysql://fixture:3306/biz');
+  assert.equal(environment.CLOUD_CLIENTSECRET, 'fixture-client-secret');
 });
 
 function probe(t, responses, overrides = {}, { missingCurl = false } = {}) {

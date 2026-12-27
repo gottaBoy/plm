@@ -31,9 +31,20 @@ $ docker compose -f docker-compose.yml --env-file .env up -d
 # ARM64架构启动:
 # docker-compose -f docker-compose-arm64.yml --env-file=.env up -d
 
-# 如果使用开发模式，根据变量注释提示调整**.dev**文件内对应参数,将启动包含ModelingIDE和code-server的构型:
-# docker compose -f docker-compose-dev.yml --env-file .dev up -d
+# 开发模式：通过 local.env 注入本地配置，包含 Modeling IDE 和 code-server：
+# docker compose -f docker-compose-dev.yml --env-file .dev --env-file local.env up -d
 ```
+
+开发栈和 `docker-compose-plm-local.yml` 覆盖层的数据库连接、账号及客户端凭据
+来自私有环境文件。变量清单见 `local.env.example`；实际值放在 Git 忽略的
+`local.env` 中（权限 `0600`），并在 `.dev` 后传给 Compose。未配置的值仅允许
+渲染静态配置，不是可用的部署默认值。不要公开含真实环境值的 `docker compose config`
+输出，也不要把私有参数写回 `.dev` 或 Compose 文件。
+
+`deploysystem-ibizplm` 和 `deploysystem-ibizservicerunner` 的 Nacos 种子包含
+`AIBIZ_LOCAL_SECRET_REQUIRED` 标记。发布前须在权限受限的本地种子目录中提供实际
+客户端配置，并通过 `AIBIZ_NACOS_CONFIG_DIR` 指向该目录。发布脚本拒绝含标记的
+种子；切勿用默认种子覆盖共享 Nacos。
 
 开发模式的 `docker-compose-dev.yml` 已默认使用本地 `aibiz/modelingweb:local`
 镜像，并将 `modelingweb/app/dist` 以只读方式覆盖到容器 `/dist`。首次启动或
@@ -100,7 +111,7 @@ Gateway、UAA、建模后端容器。`task_data` 和 `modeling_plugins_data`
 $ docker compose \
     -f docker-compose-dev.yml \
     -f docker-compose-modeling-remote.yml \
-    --env-file .dev --profile modeling up -d modelingweb
+    --env-file .dev --env-file local.env --profile modeling up -d modelingweb
 ```
 
 #### 本地源码构建 allinone 和 Gateway
